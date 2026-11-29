@@ -1,6 +1,6 @@
 # Capsomer: a data standard for virome results (draft 4)
 
-Status: draft, last revised 2026-11-20. A schema file and a first reference implementation exist in this repository. Where they differ from this document, this document is the intent and the difference is a bug.
+Status: draft, last revised 2026-11-29. A schema file and a first reference implementation exist in this repository. Where they differ from this document, this document is the intent and the difference is a bug.
 
 A capsomer is the repeating protein unit from which a virus capsid is built. The standard is named for it because every table in a dataset is one of four repeating shapes.
 
@@ -12,9 +12,9 @@ Existing consortium schemas record that a result file exists and what produced i
 
 This standard defines the inside: the sequences, counts, labels and links that a virome analysis produces.
 
-A dataset saved in this format is called a bundle: a folder of tables plus one manifest file that describes them, for one study. A consortium store is built by combining bundles. A bundle carries its own sample and library tables, so it can be read with no access to a consortium database.
+A dataset saved in this format is called a bundle: a folder of tables plus one manifest file that describes them, for one study. A bundle carries its own sample and library tables, so it can be read on its own, with no access to any other database. Bundles from several studies can be combined into a larger store.
 
-The standard is for any virome researcher, inside HVP or not. HVP has published no specification for the content of its result files (survey 03), so nothing here is fitted to one. Identifiers from other systems (an HVP sample identifier, a BioSample accession) are attached through the `identifier_map` table.
+The standard is independent of any consortium and of any pipeline, and is meant for any virome researcher. No consortium has published a specification for the content of virome result files (survey 03), so nothing here is fitted to one. Identifiers from other systems (a consortium sample identifier, a BioSample accession) are attached through the `identifier_map` table.
 
 ## The four shapes
 
@@ -39,9 +39,9 @@ A phyloseq object, the R structure widely used for 16S data, is one thing table 
 
 **Count.** The identifier of the thing counted, `library_id`, `run_id`, and one or more number columns. There is one row per thing, per library, per run. A thing with no row for a library was not observed there. The manifest declares each number column: its unit, whether it is raw or normalized, and whether it may be summed.
 
-**Label.** The identifier of the thing described, `run_id`, and one or more value columns. A value can be a term, a number, or the identifier of a reference item such as a taxon. Two runs that disagree produce two rows. Five optional columns have the same meaning in every label table: `score`, `score_type`, `confidence`, `is_preferred` (the final answer of the pipeline that produced the row, at most one per thing per pipeline) and `detail` (tool-specific extras as a JSON string).
+**Label.** The identifier of the thing described, `run_id`, and one or more value columns. A value can be a term, a number, or the identifier of a reference item such as a taxon. Two runs that disagree produce two rows. Five optional columns have the same meaning wherever a label table carries them: `score`, `score_type`, `confidence`, `is_preferred` (the final answer of the pipeline that produced the row, at most one per thing per pipeline) and `detail` (tool-specific extras as a JSON string).
 
-A label table also records the absence of an answer. A run that examined a thing and reached no answer writes a row with the value empty and the `outcome` column set to `none`. A thing with no row was not examined by that run. Without this, "searched and found nothing" cannot be told apart from "never searched".
+A label table also records the absence of an answer. A run that examined a thing and reached no answer still writes a row: `taxon_assignment` leaves the taxon empty and sets `outcome` to `none`, and `viral_call` gives the call `none`. A thing with no row was not examined by that run. Without this, "searched and found nothing" cannot be told apart from "never searched".
 
 **Link.** The identifiers of two things, `run_id`, and columns that describe the pair. When both things come from the same table, the column names carry a role: `query_sequence_id`, `target_sequence_id`.
 
@@ -72,8 +72,6 @@ A label answers "what is this thing?" with a value from a vocabulary or a refere
 - A sequence and its reverse complement have different identifiers.
 - Two rotations of one circular genome have different identifiers. Whether a sequence is circular is a prediction, and rule 2 forbids identifiers that depend on one.
 - Both relations are recorded as rows in `sequence_relation`.
-
-An optional column on `sequence` holds the digest of whichever strand sorts first. It helps software find reverse-complement pairs, and it is never used as a key.
 
 **Read pairs.** When a pipeline keeps both reads of a pair as one unit, the row holds both reads in two columns, each as sequenced. The identifier is the same hash taken over the first read, a comma, and the second read, with the prefix `RP.` in place of `SQ.` so it cannot be mistaken for the digest of a single sequence. Written in full, GA4GH identifiers carry the namespace `ga4gh:` and read pair identifiers carry `capsomer:`, so the two can never collide. Two optional columns hold each read's plain digest, so a pair can be matched to the same read stored alone in another bundle.
 
@@ -289,22 +287,36 @@ A 16S dataset is sequences, a count table and a taxonomy label table. A bacteria
 
 A result the catalog does not cover goes in a table whose name starts with `x_`. It must be one of the four shapes, carry that shape's required columns, and be described in the manifest. Software that knows only the shapes can still read it: any count table converts to a matrix, any label table to annotation columns, any link table to a graph. Tables that prove useful are candidates for the catalog.
 
+## Evidence behind each table
+
+A table enters the catalog when real output of a widely used tool fills it. It stays provisional until the output of a second, independent tool fills it too. The rule keeps the catalog from taking the shape of any one tool.
+
+The version 1 tables were designed before that rule was adopted, so their standing is measured here. The count is of analysis tools whose real output has been imported into the table. Simulated ground truth and unit tests on made-up files do not count. Measured on 2026-11-29 with `examples/table_evidence.py` over the five example datasets.
+
+| Standing | Tables | Tools |
+|---|---|---|
+| Two or more tools | `viral_call` | geNomad, VirSorter2, Cenote-Taker 3, PhaBOX2, Jaeger |
+| | `quality` | CheckV, CheckM2, and terminal repeats from geNomad and Cenote-Taker 3 |
+| | `sequence_source` | MEGAHIT, metaSPAdes, Hecatomb |
+| | `cluster`, `cluster_member` | vclust, MMseqs2 |
+| | `coverage` | CoverM, Hecatomb |
+| | `alignment` | minimap2, Hecatomb |
+| | `taxon_assignment`, `taxon` | geNomad, Hecatomb |
+| One tool | `read_count`, `reference_entry` | Hecatomb |
+| | `genome`, `genome_member` | CheckM2 (genomes given as one file each) |
+| No tool yet | `taxon_profile`, `read`, `identifier_map` | filled only from simulated ground truth |
+| | `sequence_relation` | filled only in unit tests; no tool run so far reported a provirus |
+| | `taxon_change` | never filled |
+
+`sample`, `library`, `run`, `run_parameter`, `reference_release`, `run_reference`, `run_library` and `run_input` describe the study and its runs, and every import fills them.
+
+Within the tested tables some columns still rest on one tool: `tier` and `miuvig_tier` in `quality` come only from CheckV. CheckM2 scores bacterial and archaeal genomes, so a second quality tool for viruses has not been imported. The five classifiers differ in what they report (three scores, one score, or none; a call for every sequence, or a list of the viral ones), and all five fit `viral_call` without a change to it.
+
+The read-level side of the catalog is the least tested. It was shaped with Hecatomb as the example, and no second read-based pipeline or taxonomic profiler has been imported.
+
 ## Later catalog entries
 
-A table enters the catalog when real output of a widely used tool fills it. It stays provisional until the output of a second, independent tool fills it too.
-
-`viral_call` and `quality` have passed that test, from real output:
-
-| Table | Tools imported | Columns only one tool fills |
-|---|---|---|
-| `viral_call` | geNomad 1.13, VirSorter2 2.2.4, Cenote-Taker 3.4, PhaBOX2 2.2, Jaeger 1.26 | none |
-| `quality` | CheckV 1.1, CheckM2 1.1 | `tier` and `miuvig_tier` (CheckV) |
-
-The five classifiers differ in what they report: three scores, one score, or none; a call for every sequence, or a list of the viral ones. All five fit `viral_call` without a change to it. Jaeger is the one that uses the call `cellular`.
-
-CheckM2 scores bacterial and archaeal genomes, so it tests the table's second subject: a genome made of several sequences. A second quality tool for viruses has not been imported.
-
-The remaining entries are not specified. They will be added in this order.
+These entries are not specified yet. Each will be drafted from real tool output and will be provisional until a second tool fills it. They will be added in this order.
 
 | Order | Table | Shape | Content |
 |---|---|---|---|
@@ -321,7 +333,7 @@ Within-host variation (variant sites and their frequencies) stays deferred. Stra
 
 ## Manifest
 
-One JSON file at the root of the bundle. For every table it gives the shape, the catalog entry and version (or that the table is outside the catalog), what one row is, the key, a description and unit for each column, the row count and the value ranges. For the bundle it gives an identifier, the version of the standard, and the access tier and data use term of each table.
+One JSON file at the root of the bundle. For every table it gives the shape, the catalog entry and version (or that the table is outside the catalog), what one row is, the key, a description and unit for each column, the row count, the value ranges and an access tier. For the bundle it gives an identifier and the version of the standard. Data use terms are not recorded yet, and every example so far marks all its tables as open.
 
 A person or an AI agent who reads only the manifest knows what every table means and how the tables join. The schema is written in LinkML, the schema language MIxS uses, and the manifest is generated from it.
 
@@ -343,6 +355,8 @@ The checks concern structure only. No check judges an analytical choice.
 
 These drive the schema and become the test set, for people and for AI agents given only the bundle.
 
+Status on 2026-11-29: questions 1 (in part), 3, 5, 6, 8, 9, 12, 13, 15, 17 and 18 have been written as SQL and run on real or simulated data (`examples/questions.sql`, `examples/viroforge_skin/questions.sql`). The others have not been written yet, so "answerable" below means the tables hold what the question needs, not that a query has been shown to work. No test with an AI agent has been run.
+
 Answerable with the version 1 catalog:
 
 1. What share of each library's fragments comes from plant viruses, by family, after removing taxa found in the negative controls?
@@ -351,7 +365,7 @@ Answerable with the version 1 catalog:
 4. For one contig, list every run's taxon assignment with its score, and the read clusters that align to it.
 5. Sum read counts from read clusters up to species-level clusters, and report how many samples each cluster occurs in.
 6. Were two bundles clustered at the same level and searched against the same reference releases?
-7. Which tables derive from restricted inputs?
+7. Which tables derive from restricted inputs? (Needs access tiers that are filled in; see "Manifest".)
 8. What fraction of each library's fragments matched nothing in any search, and which of those lie in contigs or clusters found in more than one sample?
 9. Which unmatched sequences recur in more than one sample?
 10. Which clusters have no reference member and no named taxon, and in how many samples does each occur?
@@ -372,7 +386,11 @@ Waiting on later catalog entries:
 
 ## Open decisions
 
-None at present. The next step is to agree that scope and schema are settled.
+1. Whether to keep `sequence_source` as the only home of a sequence's name and producing run, or to add a convenience name column back to `sequence`.
+2. `sequence.kind` is still one value per sequence. If the same bases arrive once as a contig and once as a reference, the first kind recorded wins. Moving `kind` to `sequence_source` would fix it and would touch every query that filters on kind.
+3. Whether the version 1 tables with fewer than two tools behind them should be marked provisional in the schema and the manifest, or only reported as in "Evidence behind each table".
+4. How to record data use terms, and whether access tiers belong on tables or on rows.
+5. Several figures in this document are cited to the unpublished surveys. Each needs a public source before the standard is published.
 
 ## Decisions made
 
@@ -419,3 +437,5 @@ None at present. The next step is to agree that scope and schema are settled.
 | 2026-11-20 | A table enters the catalog on real output of one tool and stays provisional until a second independent tool fills it. | It keeps the catalog from taking the shape of any one tool. |
 | 2026-11-20 | `viral_call` and `quality` are no longer provisional. | VirSorter2 and CheckM2 output filled them with no change to either table. |
 | 2026-11-20 | Three more classifiers (Cenote-Taker 3, PhaBOX2, Jaeger) were imported into `viral_call` unchanged. | Five tools with different outputs now fill one table, and their calls on the same sequences can be compared by query. |
+| 2026-11-29 | The sentence describing an optional strand-independent digest column on `sequence` was removed. | The schema never had the column and no importer filled it. Reverse complements are recorded in `sequence_relation`. |
+| 2026-11-29 | The standing of every table against the two-tool rule is reported in the specification. | The rule was applied only to new tables. Stating where the older tables stand shows which parts of the catalog still rest on one pipeline or on none. |

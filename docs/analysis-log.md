@@ -96,8 +96,24 @@ Conventions:
   - Issue 92: background contaminants repeat; 200 bacterial records hold 27 distinct sequences.
 - **Consequence here:** reagent bacteria are left out of the classifier test, and the test draws non-viral pieces from ViroForge's full reference files, not from one dataset.
 
+## 9. Which tools stand behind each catalog table, and do the documents match the code?
+
+- **Date:** 2026-11-29. Code: this repo at the commit that adds this entry.
+- **Question:** The project admits a table on one tool's real output and treats it as provisional until a second tool fills it. Where does each of the 27 tables stand? And do the specification and READMEs still say what the code does?
+- **Data:** the five example datasets on the analysis machine: the simulated skin sample with its tools, the classifier benchmark, the CheckM2 genomes, the workflow's two-sample test, and a Hecatomb import.
+- **Method:** `examples/table_evidence.py` lists, for every table, the tools whose runs wrote rows into it. Simulated ground truth and the project's own steps are listed apart. The documents were then read against the schema, the manifest and the example queries.
+- **Result:**
+  - Two or more tools: `viral_call` (five), `quality` (CheckV, CheckM2, plus terminal repeats from two classifiers), `sequence_source`, `cluster` and `cluster_member`, `coverage`, `alignment`, `taxon_assignment` and `taxon`.
+  - One tool: `read_count` and `reference_entry` (Hecatomb), `genome` and `genome_member` (CheckM2).
+  - None: `taxon_profile`, `read` and `identifier_map` (simulated truth only), `sequence_relation` (unit tests only), `taxon_change` (never filled).
+  - Of the 21 test questions in the specification, 11 have been written as SQL and run. No test with an AI agent has been run.
+  - Mismatches found and fixed in the documents: the specification described a strand-independent digest column that the schema never had; it said every label table uses an `outcome` column, where `viral_call` uses the call `none`; it said the manifest records data use terms, which it does not; it listed no open decisions when several were open. The workflow README said every step was chosen by comparison, where only viral identification was.
+- **Consequence:** the specification now has a section, "Evidence behind each table", and a real list of open decisions. `docs/project.md` states the project's purpose, principles, standing and gaps.
+- **Limits:** the Hecatomb dataset is unpublished and stays on the analysis machine, so the Hecatomb rows of the evidence table cannot be regenerated from public data.
+
 ## Corrections
 
 - 2026-11-20: an early statement that the skin sample was "mostly papillomaviruses and polyomaviruses" was wrong. About half of its viral reads come from tailed phages (125,082 of about 251,000 viral fragments).
 - 2026-11-20: the first write-up of entry 6 said Jaeger finds the most new viruses. That held only for 5 kb pieces, which is the fragment length Jaeger was trained on, and rested largely on one deposit. The extended analysis replaced it with the length-dependent result above.
 - 2026-11-20: the first sampling of recent genomes capped genomes per naming pattern, which let one deposit through under several taxon names. The cap is now per deposit, and a second set of 122 deposits was added.
+- 2026-11-29: the workflow README said each step uses the tool that did best in a comparison. Only the viral identification step was compared. The README now says so.

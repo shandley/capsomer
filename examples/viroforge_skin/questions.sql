@@ -72,3 +72,14 @@ WHERE s.run_id = 'megahit' GROUP BY ALL ORDER BY 1, 2, 4 DESC;
 SELECT call, count(*) AS contigs, count(virus_score) AS with_score, round(min(virus_score), 2) AS lowest,
   round(max(virus_score), 2) AS highest
 FROM viral_call WHERE run_id = 'virsorter2.megahit' GROUP BY 1;
+
+-- Question 15. How many high-quality viral genomes does each sample hold, by assembly,
+-- and how many species-level clusters do they belong to?
+SELECT rl.library_id, s.run_id AS assembly, count(DISTINCT q.sequence_id) AS high_quality_genomes,
+  count(DISTINCT m.cluster_id) AS species_clusters
+FROM quality q JOIN sequence_source s USING (sequence_id)
+JOIN run r ON r.run_id = s.run_id AND r.step = 'assembly'
+JOIN run_library rl ON rl.run_id = s.run_id
+LEFT JOIN cluster_member m ON m.sequence_id = q.sequence_id
+  AND m.cluster_id IN (SELECT cluster_id FROM cluster WHERE run_id = 'vclust')
+WHERE q.miuvig_tier = 'high_quality' GROUP BY ALL ORDER BY 1, 2;

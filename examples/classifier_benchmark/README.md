@@ -2,6 +2,8 @@
 
 Which tool should decide that a contig is viral? This folder compares five on sequences of known origin, with the scoring done as queries on a Capsomer dataset. Run on 2026-11-20. The result tables are in `results/`.
 
+The Capsomer standard takes no position on which classifier to use. The comparison was made to choose tools for [capsomer-workflow](https://github.com/shandley/capsomer-workflow), and it is kept here because it shows the standard holding five tools' calls on the same sequences and scoring them by query.
+
 | Tool | Version | How it decides |
 |---|---|---|
 | geNomad | 1.13.0, database 1.9 | marker genes plus a neural network |
@@ -147,7 +149,7 @@ VirSorter2, Cenote-Taker 3 and PhaBOX2 ran under Intel emulation, which slows th
 
 - geNomad and Jaeger are the two best tools here, and they are strong at different lengths because they work differently. Jaeger needs no genes, so it handles short contigs. geNomad gains from every extra gene, and also reports taxonomy, plasmids and proviruses.
 - Used together with default settings, they found 83% to 94% of very distant pieces across the three lengths, with false calls on 6% to 7% of non-viral pieces (some of which are prophages).
-- Jaeger's contribution is concentrated in contigs under about 5 kb. That is also where it errs most. In a sample with much bacterial DNA, a minimum length for contigs accepted on Jaeger's call alone is advisable.
+- Jaeger's contribution is concentrated in contigs under about 5 kb. That is also where it errs most. In a sample with much bacterial DNA, a minimum length for contigs accepted on Jaeger's call alone would remove most of those errors.
 - VirSorter2 found fewer viruses than geNomad at every novelty level, made more errors, and took six to nine times as long.
 - PhaBOX2's identification step called a fifth to a quarter of non-viral pieces viral and was weak on very distant viruses.
 - Cenote-Taker 3 requires a hallmark gene on every contig, so it misses about half of 5 kb pieces. It was not tested on longer pieces.
