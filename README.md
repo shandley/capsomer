@@ -4,8 +4,6 @@ Capsomer is a proposed data standard for the results of a virome analysis. It de
 
 Status: an early draft. The specification, a schema file and a first reference implementation exist, and all three will change. Comments are welcome as GitHub issues.
 
-The project is being handed to a new owner and will continue in a new repository. See [HANDOFF.md](HANDOFF.md).
-
 ## Why
 
 Consortium metadata schemas record that a result file exists and which tool made it. None says what the file contains, so every virome pipeline writes its own tables with its own columns. Results from two pipelines, or two studies, cannot be combined without custom code.
