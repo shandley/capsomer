@@ -6,6 +6,8 @@ Last updated 2026-11-29. This page says what the project is for, the principles 
 
 Read this section first if you are resuming.
 
+- On 2026-12-01 the standard was handed to a new owner, who will work in a new repository. This repository will be archived as a reference. Read `HANDOFF.md` first; it supersedes the next steps below.
+
 - Nothing is half done. Both repositories are committed and pushed, and no analysis is running.
 - The work is waiting on the project owner for the seven open decisions at the end of this page. None of them blocks the first step below.
 - The first thing to do is step 2 of "Next steps": test the read-level side of the catalog. Import the output of a taxonomic profiler (Kraken2 with Bracken is the usual pair) on the simulated reads into `taxon_profile`, then a second read-search output into `read_count`, `reference_entry` and `alignment`. Run `examples/table_evidence.py` afterwards and update "Evidence behind each table" in the specification.
